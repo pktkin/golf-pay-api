@@ -22,6 +22,15 @@ const SELECTORS = {
 const API_BASE = 'https://lobby.golfzon.com/v1/dotcom';
 const GOLFZONE_WEB_API_KEY = 'c9IrBTgJG4zm5zkJ636xf23CL0defXAh';
 
+// headless:true(새 헤드리스 모드)는 Windows에서 실제 Chrome 창이 잠깐 떴다 사라지는 현상이
+// 있다 - 'shell'은 창을 그릴 코드 자체가 없는 chrome-headless-shell 바이너리를 써서 막는다.
+// PUPPETEER_EXECUTABLE_PATH: Railway(Nixpacks) 배포 시 시스템 Chromium 경로를 넘겨준다
+// (nixpacks.toml 참고) - 로컬에서는 비어있으므로 Puppeteer 기본 동작(자체 다운로드본 사용)을 따른다.
+const LAUNCH_OPTIONS = {
+  headless: 'shell' as const,
+  executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
+};
+
 interface GolfzoneListItem {
   pgCode: number;
   pgYmd: string; // "2026.07.11"
@@ -202,9 +211,7 @@ export class GolfzoneService {
     credentials: GolfzoneCredentials,
     options: { page?: number } = {}
   ): Promise<GolfzoneRound[]> {
-    // headless:true(새 헤드리스 모드)는 Windows에서 실제 Chrome 창이 잠깐 떴다 사라지는 현상이
-    // 있다 - 'shell'은 창을 그릴 코드 자체가 없는 chrome-headless-shell 바이너리를 써서 막는다.
-    const browser = await puppeteer.launch({ headless: 'shell' });
+    const browser = await puppeteer.launch(LAUNCH_OPTIONS);
     try {
       return await this.fetchRoundsForAccount(browser, credentials, options);
     } finally {
@@ -220,7 +227,7 @@ export class GolfzoneService {
     accounts: GolfzoneCredentials[],
     options: { page?: number } = {}
   ): Promise<GolfzoneRound[]> {
-    const browser = await puppeteer.launch({ headless: 'shell' });
+    const browser = await puppeteer.launch(LAUNCH_OPTIONS);
 
     try {
       const roundsByRoundId = new Map<string, GolfzoneRound>();
