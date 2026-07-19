@@ -100,6 +100,7 @@ export class GolfzoneService {
         'x-golfzon-token': `Bearer ${accessToken}`,
         apikey: GOLFZONE_WEB_API_KEY,
       },
+      signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) {
       throw new HttpError(502, `golfzone api request failed: ${res.status} ${url}`);
@@ -193,6 +194,25 @@ export class GolfzoneService {
     }
   }
 
+  // 로그인 내부 단계(goto/selector/navigation)마다 각자 타임아웃이 있지만, 재시도가
+  // 겹치면 합이 몇 분까지 늘어날 수 있다 - 클라이언트가 그렇게 오래 기다려주지 않으므로
+  // 전체 로그인 과정에 상한선을 하나 더 걸어서, 넘으면 바로 명확한 에러로 실패시킨다.
+  private async withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new HttpError(504, message)), ms);
+      promise.then(
+        (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        (err) => {
+          clearTimeout(timer);
+          reject(err);
+        }
+      );
+    });
+  }
+
   // at 토큰은 JWT라 서명 검증 없이도 만료시각(exp, epoch seconds)을 그대로 읽을 수 있다.
   private decodeJwtExpiryMs(token: string): number | null {
     try {
@@ -219,7 +239,11 @@ export class GolfzoneService {
     }
 
     const browser = await getBrowser();
-    const accessToken = await this.loginAndGetToken(browser, credentials);
+    const accessToken = await this.withTimeout(
+      this.loginAndGetToken(browser, credentials),
+      50_000,
+      '골프존 로그인이 너무 오래 걸려 중단했습니다. 잠시 후 다시 시도해주세요'
+    );
     const expiresAt = this.decodeJwtExpiryMs(accessToken) ?? Date.now() + this.TOKEN_FALLBACK_TTL_MS;
     this.tokenCache.set(credentials.golfzoneId, { accessToken, expiresAt });
     return accessToken;
