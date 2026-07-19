@@ -173,8 +173,8 @@ export class GolfzoneService {
 
   private async loginAndGetToken(browser: Browser, credentials: GolfzoneCredentials): Promise<string> {
     // page.close()가 가끔(원인 불명) 응답 없이 멈추는 경우가 있어서 여기서는 페이지를 따로
-    // 닫지 않는다 - 어차피 fetchMyRounds/fetchRoundsForGroup이 끝나며 closeBrowserSafely로
-    // 브라우저 전체를 정리(필요하면 강제 종료)하므로 개별 페이지를 닫지 않아도 누수되지 않는다.
+    // 닫지 않는다 - 어차피 doFetchRoundsForGroup이 끝나며 closeBrowserSafely로 브라우저
+    // 전체를 정리(필요하면 강제 종료)하므로 개별 페이지를 닫지 않아도 누수되지 않는다.
     const page = await browser.newPage();
     return this.login(page, credentials);
   }
@@ -193,13 +193,42 @@ export class GolfzoneService {
     }
   }
 
-  private async fetchRoundsForAccount(
-    browser: Browser,
+  // at 토큰은 JWT라 서명 검증 없이도 만료시각(exp, epoch seconds)을 그대로 읽을 수 있다.
+  private decodeJwtExpiryMs(token: string): number | null {
+    try {
+      const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+      return typeof payload.exp === 'number' ? payload.exp * 1000 : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // Puppeteer 로그인(수 초~수십 초)이 매 요청의 병목이라, 계정별로 at 토큰을 만료 전까지
+  // 캐싱해서 재사용한다. 캐시가 살아있으면 브라우저를 아예 띄우지 않고 골프존 API만 호출한다.
+  private tokenCache = new Map<string, { accessToken: string; expiresAt: number }>();
+  private readonly TOKEN_EXPIRY_BUFFER_MS = 30_000;
+  private readonly TOKEN_FALLBACK_TTL_MS = 10 * 60 * 1000;
+
+  private async getAccessToken(
     credentials: GolfzoneCredentials,
+    getBrowser: () => Promise<Browser>
+  ): Promise<string> {
+    const cached = this.tokenCache.get(credentials.golfzoneId);
+    if (cached && cached.expiresAt > Date.now() + this.TOKEN_EXPIRY_BUFFER_MS) {
+      return cached.accessToken;
+    }
+
+    const browser = await getBrowser();
+    const accessToken = await this.loginAndGetToken(browser, credentials);
+    const expiresAt = this.decodeJwtExpiryMs(accessToken) ?? Date.now() + this.TOKEN_FALLBACK_TTL_MS;
+    this.tokenCache.set(credentials.golfzoneId, { accessToken, expiresAt });
+    return accessToken;
+  }
+
+  private async fetchRoundsWithToken(
+    accessToken: string,
     options: { page?: number } = {}
   ): Promise<GolfzoneRound[]> {
-    const accessToken = await this.loginAndGetToken(browser, credentials);
-
     const me = await this.fetchJson<GolfzoneUserInfo>(`${API_BASE}/user/status/info`, accessToken);
     const list = await this.fetchJson<GolfzoneListItem[]>(
       `${API_BASE}/scorecard/main/user/score/list?groupKey=0&orderKey=0&orderValue=0&page=${options.page ?? 1}`,
@@ -215,18 +244,6 @@ export class GolfzoneService {
         return this.toGolfzoneRound(item, detail, me);
       })
     );
-  }
-
-  async fetchMyRounds(
-    credentials: GolfzoneCredentials,
-    options: { page?: number } = {}
-  ): Promise<GolfzoneRound[]> {
-    const browser = await puppeteer.launch(LAUNCH_OPTIONS);
-    try {
-      return await this.fetchRoundsForAccount(browser, credentials, options);
-    } finally {
-      await this.closeBrowserSafely(browser);
-    }
   }
 
   // 요청마다 Chromium을 새로 띄우다 보니, 짧은 간격으로 중복 요청이 들어오면
@@ -260,13 +277,37 @@ export class GolfzoneService {
     accounts: GolfzoneCredentials[],
     options: { page?: number } = {}
   ): Promise<GolfzoneRound[]> {
-    const browser = await puppeteer.launch(LAUNCH_OPTIONS);
+    // 캐시된 토큰만으로 전부 처리되면 브라우저를 아예 띄울 필요가 없으므로, 실제로
+    // 새 로그인이 필요해지는 시점에야 지연 생성한다.
+    let browser: Browser | null = null;
+    const getBrowser = async () => {
+      if (!browser) {
+        browser = await puppeteer.launch(LAUNCH_OPTIONS);
+      }
+      return browser;
+    };
 
     try {
       const roundsByRoundId = new Map<string, GolfzoneRound>();
 
       for (const credentials of accounts) {
-        const rounds = await this.fetchRoundsForAccount(browser, credentials, options);
+        const hadCachedToken = this.tokenCache.has(credentials.golfzoneId);
+        const accessToken = await this.getAccessToken(credentials, getBrowser);
+
+        let rounds: GolfzoneRound[];
+        try {
+          rounds = await this.fetchRoundsWithToken(accessToken, options);
+        } catch (err) {
+          // 방금 새로 로그인해서 얻은 토큰이면 재시도해도 소용없다 - 캐시돼있던
+          // (만료/무효화됐을 수 있는) 토큰을 썼을 때만 새로 로그인해서 한 번 더 시도한다.
+          if (!hadCachedToken) {
+            throw err;
+          }
+          this.tokenCache.delete(credentials.golfzoneId);
+          const freshToken = await this.getAccessToken(credentials, getBrowser);
+          rounds = await this.fetchRoundsWithToken(freshToken, options);
+        }
+
         for (const round of rounds) {
           roundsByRoundId.set(round.roundId, round);
         }
@@ -274,7 +315,9 @@ export class GolfzoneService {
 
       return Array.from(roundsByRoundId.values()).sort((a, b) => b.playedAt.localeCompare(a.playedAt));
     } finally {
-      await this.closeBrowserSafely(browser);
+      if (browser) {
+        await this.closeBrowserSafely(browser);
+      }
     }
   }
 }
