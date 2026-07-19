@@ -24,8 +24,8 @@ const GOLFZONE_WEB_API_KEY = 'c9IrBTgJG4zm5zkJ636xf23CL0defXAh';
 
 // headless:true(새 헤드리스 모드)는 Windows에서 실제 Chrome 창이 잠깐 떴다 사라지는 현상이
 // 있다 - 'shell'은 창을 그릴 코드 자체가 없는 chrome-headless-shell 바이너리를 써서 막는다.
-// PUPPETEER_EXECUTABLE_PATH: Railway(Nixpacks) 배포 시 시스템 Chromium 경로를 넘겨준다
-// (nixpacks.toml 참고) - 로컬에서는 비어있으므로 Puppeteer 기본 동작(자체 다운로드본 사용)을 따른다.
+// PUPPETEER_EXECUTABLE_PATH: Dockerfile에서 apt로 설치한 시스템 Chromium 경로를 넘겨준다.
+// 로컬(비컨테이너) 실행 시에는 비어있으므로 Puppeteer 기본 동작(자체 다운로드본 사용)을 따른다.
 // --no-sandbox: 컨테이너 안에서는 보통 root로 실행되는데, Chromium의 샌드박스가
 // root에서의 구동을 막는다(권한 격리를 신뢰할 수 없어서) - 컨테이너 자체가 격리 단위이므로 끈다.
 const LAUNCH_OPTIONS = {
@@ -119,7 +119,7 @@ export class GolfzoneService {
     await page.waitForSelector(SELECTORS.idInput, { timeout: 15000 });
     await page.type(SELECTORS.idInput, credentials.golfzoneId);
     await page.type(SELECTORS.passwordInput, credentials.golfzonePassword);
-    // Fly.io 같은 공유 CPU 환경에서는 가끔 기본 30초로 부족한 경우가 있어 여유를 둔다.
+    // 가끔 기본 30초로 부족한 경우가 있어 여유를 둔다.
     await Promise.all([
       page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 60000 }),
       page.click(SELECTORS.submitButton),
