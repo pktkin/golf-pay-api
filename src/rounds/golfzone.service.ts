@@ -26,9 +26,12 @@ const GOLFZONE_WEB_API_KEY = 'c9IrBTgJG4zm5zkJ636xf23CL0defXAh';
 // 있다 - 'shell'은 창을 그릴 코드 자체가 없는 chrome-headless-shell 바이너리를 써서 막는다.
 // PUPPETEER_EXECUTABLE_PATH: Railway(Nixpacks) 배포 시 시스템 Chromium 경로를 넘겨준다
 // (nixpacks.toml 참고) - 로컬에서는 비어있으므로 Puppeteer 기본 동작(자체 다운로드본 사용)을 따른다.
+// --no-sandbox: 컨테이너 안에서는 보통 root로 실행되는데, Chromium의 샌드박스가
+// root에서의 구동을 막는다(권한 격리를 신뢰할 수 없어서) - 컨테이너 자체가 격리 단위이므로 끈다.
 const LAUNCH_OPTIONS = {
   headless: 'shell' as const,
   executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
+  args: process.env.PUPPETEER_EXECUTABLE_PATH ? ['--no-sandbox', '--disable-setuid-sandbox'] : [],
 };
 
 interface GolfzoneListItem {
