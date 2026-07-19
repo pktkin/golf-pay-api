@@ -1,0 +1,17 @@
+services:
+  golf-pay-api:
+    build: .
+    container_name: golf-pay-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "4002:4000"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: golf-pay-api-tunnel
+    restart: unless-stopped
+    command: tunnel run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - golf-pay-api
