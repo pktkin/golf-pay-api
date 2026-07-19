@@ -229,11 +229,34 @@ export class GolfzoneService {
     }
   }
 
+  // 요청마다 Chromium을 새로 띄우다 보니, 짧은 간격으로 중복 요청이 들어오면
+  // (예: 버튼 두 번 클릭) 메모리 제한이 빡빡한 배포 환경에서 동시에 여러 개가
+  // 뜨며 컨테이너가 죽을 수 있다. 같은 조건(options)의 요청이 이미 진행 중이면
+  // 새로 띄우지 않고 그 결과를 같이 기다린다.
+  private inFlightRequests = new Map<string, Promise<GolfzoneRound[]>>();
+
   // 골프존 나의기록실은 "로그인한 계정 본인이 참여한" 라운드만 보여준다.
   // 내기 그룹 멤버 중 계정 주인이 빠진 라운드는 그 계정 기록실엔 아예 나오지 않으므로,
   // 그룹 멤버 전원의 계정을 각각 크롤링해서 roundId 기준으로 합쳐야 그룹 전체 라운드가 모인다.
   // (그룹 멤버 중 아무도 크롤링 대상이 아닌 라운드는 원천적으로 알아낼 방법이 없다.)
   async fetchRoundsForGroup(
+    accounts: GolfzoneCredentials[],
+    options: { page?: number } = {}
+  ): Promise<GolfzoneRound[]> {
+    const key = JSON.stringify(options);
+    const existing = this.inFlightRequests.get(key);
+    if (existing) {
+      return existing;
+    }
+
+    const request = this.doFetchRoundsForGroup(accounts, options).finally(() => {
+      this.inFlightRequests.delete(key);
+    });
+    this.inFlightRequests.set(key, request);
+    return request;
+  }
+
+  private async doFetchRoundsForGroup(
     accounts: GolfzoneCredentials[],
     options: { page?: number } = {}
   ): Promise<GolfzoneRound[]> {
