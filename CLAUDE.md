@@ -16,5 +16,11 @@ fix: 골프존 라운드 목록 API 경로 수정
 
 ## 브랜치 전략
 
-- `main`: 배포용 (push 시 GitHub Actions로 Fly.io 자동 배포)
+- `main`: 배포용
 - `dev`: 개발용, 이 브랜치에서 작업 후 `main`으로 merge
+
+## 배포
+
+로컬 PC(Docker + Cloudflare Tunnel)에서 상시 운영 중. 자동배포 없음 - `main`에
+push한 뒤 `./deploy.sh` 실행 (uncommitted 변경 있으면 중단, `main` 최신화 →
+이미지 재빌드/재시작 → 헬스체크 → 원래 브랜치로 복귀).
