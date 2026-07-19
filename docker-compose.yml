@@ -1,6 +1,7 @@
 services:
   golf-pay-api:
     build: .
+    image: golf-pay-api:latest
     container_name: golf-pay-api
     restart: unless-stopped
     env_file:
