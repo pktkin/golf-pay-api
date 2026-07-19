@@ -8,6 +8,8 @@ import { GolfzoneRound, HistoryRecord, HistoryRecordDetail } from '../types/doma
 // 나중에 다른 저장소로 바꾸더라도 HistoryModule의 useClass만 바꾸면 된다.
 export abstract class HistoryRepository {
   abstract findAll(): Promise<HistoryRecord[]>;
+  // 통계용 - 버디/더블파 집계에 홀별 스코어(rounds)가 필요해서 전체를 상세로 가져온다.
+  abstract findAllDetailed(): Promise<HistoryRecordDetail[]>;
   abstract findById(id: string): Promise<HistoryRecordDetail | undefined>;
   abstract create(input: Omit<HistoryRecordDetail, 'id' | 'createdAt'>): Promise<HistoryRecordDetail>;
   // 삭제된 게 있으면 true, id에 해당하는 레코드가 원래 없었으면 false.
@@ -92,6 +94,19 @@ export class SupabaseHistoryRepository implements HistoryRepository {
     }
 
     return (data as unknown as SettlementRow[]).map(toHistoryRecord);
+  }
+
+  async findAllDetailed(): Promise<HistoryRecordDetail[]> {
+    const { data, error } = await this.supabase
+      .from('settlements')
+      .select(DETAIL_COLUMNS)
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      throw new HttpError(502, `정산내역 조회 실패: ${error.message}`);
+    }
+
+    return (data as unknown as (SettlementRow & { rounds: GolfzoneRound[] })[]).map(toHistoryRecordDetail);
   }
 
   async findById(id: string): Promise<HistoryRecordDetail | undefined> {

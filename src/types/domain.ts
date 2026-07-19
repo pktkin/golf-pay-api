@@ -88,5 +88,19 @@ export interface StatisticsSummary {
     userName: string;
     netAmount: number;
     roundCount: number;
+    holdemTotal: number;
+    karaokeTotal: number;
+    billiardsTotal: number;
+    etcTotal: number;
+    birdieOrBetterCount: number; // 본인이 직접 버디 이하를 기록한 홀 수
+    doubleParCount: number; // 본인이 더블파 이상을 기록한 홀 수
+  }[];
+  topWinner: { userId: string; userName: string; netAmount: number } | null;
+  topLoser: { userId: string; userName: string; netAmount: number } | null;
+  topCourses: { courseName: string; count: number }[];
+  timeline: {
+    id: string;
+    createdAt: string;
+    results: { userId: string; userName: string; amount: number }[];
   }[];
 }
