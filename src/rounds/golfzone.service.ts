@@ -108,7 +108,13 @@ export class GolfzoneService {
   }
 
   private async login(page: Page, credentials: GolfzoneCredentials): Promise<string> {
-    await page.goto(env.golfzone.loginUrl, { waitUntil: 'domcontentloaded' });
+    // 로그인 페이지 최초 접속이 가끔(추정: Fly의 공유 아웃바운드 경로) 30초 타임아웃 나는 경우가
+    // 있는데, 재시도하면 바로 풀리는 패턴이라 한 번만 재시도한다.
+    try {
+      await page.goto(env.golfzone.loginUrl, { waitUntil: 'domcontentloaded' });
+    } catch {
+      await page.goto(env.golfzone.loginUrl, { waitUntil: 'domcontentloaded' });
+    }
     await page.waitForSelector(SELECTORS.idInput, { timeout: 15000 });
     await page.type(SELECTORS.idInput, credentials.golfzoneId);
     await page.type(SELECTORS.passwordInput, credentials.golfzonePassword);
