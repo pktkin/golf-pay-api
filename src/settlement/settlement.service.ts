@@ -35,6 +35,7 @@ export class SettlementService {
   // 참가자 한 명의 라운드 코인 = 기본코인 + 홀별 스코어 합(못 칠수록 큰 양수).
   // - doubleParPenalty: 더블파(스코어가 기준타수 이상, 즉 실타수가 기준타수의 2배 이상)인 홀은 본인 스코어 x2
   // - birdieDouble: 그 홀에서 누구든 버디 이하를 기록했다면, 그 홀은 나를 포함한 전원 스코어 x2
+  // - 한 홀에 두 조건이 동시에 해당해도(예: 버디 나온 홀에서 본인이 더블파) x4가 아니라 x2만 적용한다.
   private calculatePlayerRoundCoins(
     round: GolfzoneRound,
     playScores: number[],
@@ -47,10 +48,10 @@ export class SettlementService {
       const par = round.baseScores[hole];
       let value = playScores[hole];
 
-      if (options.doubleParPenalty && value >= par) {
-        value *= 2;
-      }
-      if (options.birdieDouble && birdieHoles[hole]) {
+      // 더블파 페널티와 버디더블이 같은 홀에 동시에 해당해도 중복 적용하지 않고 한 번만 *2.
+      const isDoubleParForPlayer = options.doubleParPenalty && value >= par;
+      const isBirdieHole = options.birdieDouble && birdieHoles[hole];
+      if (isDoubleParForPlayer || isBirdieHole) {
         value *= 2;
       }
 
