@@ -112,8 +112,9 @@ export class GolfzoneService {
     await page.waitForSelector(SELECTORS.idInput, { timeout: 15000 });
     await page.type(SELECTORS.idInput, credentials.golfzoneId);
     await page.type(SELECTORS.passwordInput, credentials.golfzonePassword);
+    // Fly.io 같은 공유 CPU 환경에서는 가끔 기본 30초로 부족한 경우가 있어 여유를 둔다.
     await Promise.all([
-      page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+      page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 60000 }),
       page.click(SELECTORS.submitButton),
     ]);
 
