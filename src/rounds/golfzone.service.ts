@@ -82,12 +82,18 @@ interface GolfzoneUserInfo {
 
 @Injectable()
 export class GolfzoneService {
-  private holeRowToArray(row: GolfzoneHoleRow): number[] {
+  // 18홀을 다 못 치고 중도에 끝난 라운드(우천 중단 등)는 안 친 홀의 hn** 값이 빈 문자열로
+  // 내려온다. 그대로 Number()에 넣으면 NaN이 돼서 이후 DTO 검증(@IsNumber)에서 막힌다 -
+  // 안 친 홀은 null로 남겨 두고 호출부에서 걸러낸다.
+  private holeRowToArray(row: GolfzoneHoleRow): (number | null)[] {
     return [
       row.hn01, row.hn02, row.hn03, row.hn04, row.hn05, row.hn06,
       row.hn07, row.hn08, row.hn09, row.hn10, row.hn11, row.hn12,
       row.hn13, row.hn14, row.hn15, row.hn16, row.hn17, row.hn18,
-    ].map(Number);
+    ].map((value) => {
+      const num = Number(value);
+      return value === '' || value == null || Number.isNaN(num) ? null : num;
+    });
   }
 
   // 로그인(Puppeteer)만 브라우저가 필요하고, 토큰을 얻은 뒤의 API 호출은 브라우저 없이
@@ -152,21 +158,37 @@ export class GolfzoneService {
       throw new HttpError(502, `골프존 응답 형식이 예상과 다릅니다 (roundId: ${item.pgCode})`);
     }
 
+    const parRaw = this.holeRowToArray(parRow);
+    const myRaw = this.holeRowToArray(myScoreRow);
+    const familyRaw = familyScoreInfos.map((family) => ({
+      userId: String(family.prUiCode),
+      userName: family.userNickname,
+      raw: this.holeRowToArray(family),
+    }));
+
+    // 18홀 중 일부만 친 라운드(우천 중단 등)는 안 친 홀이 null로 남는다 - 파와 참가자 전원의
+    // 스코어가 모두 채워진 홀만 정산 대상으로 삼는다.
+    const allRaws = [parRaw, myRaw, ...familyRaw.map((f) => f.raw)];
+    const playedHoleIndexes = parRaw
+      .map((_, hole) => hole)
+      .filter((hole) => allRaws.every((raw) => raw[hole] !== null));
+    const pick = (raw: (number | null)[]) => playedHoleIndexes.map((hole) => raw[hole] as number);
+
     return {
       roundId: String(item.pgCode),
       courseName: item.uiNameKr,
       playedAt: item.pgYmd.replace(/\./g, '-'),
-      baseScores: this.holeRowToArray(parRow),
+      baseScores: pick(parRaw),
       players: [
         {
           userId: String(me.userNo),
           userName: me.userNickname,
-          playScores: this.holeRowToArray(myScoreRow),
+          playScores: pick(myRaw),
         },
-        ...familyScoreInfos.map((family) => ({
-          userId: String(family.prUiCode),
-          userName: family.userNickname,
-          playScores: this.holeRowToArray(family),
+        ...familyRaw.map((family) => ({
+          userId: family.userId,
+          userName: family.userName,
+          playScores: pick(family.raw),
         })),
       ],
     };
