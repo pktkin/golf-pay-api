@@ -6,3 +6,4 @@ dist/
 http-client.private.env.json
 .idea/
 *.iml
+gcp-deploy.sh

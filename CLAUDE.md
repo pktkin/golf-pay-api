@@ -21,6 +21,11 @@ fix: 골프존 라운드 목록 API 경로 수정
 
 ## 배포
 
-로컬 PC(Docker + Cloudflare Tunnel)에서 상시 운영 중. 자동배포 없음 - `main`에
-push한 뒤 `./deploy.sh` 실행 (uncommitted 변경 있으면 중단, `main` 최신화 →
-이미지 재빌드/재시작 → 헬스체크 → 원래 브랜치로 복귀).
+Google Cloud Run(`asia-northeast1`)에서 운영 중, `https://api.golfpay.store`로 커스텀 도메인 연결됨.
+자동배포 없음 - `main`에 push한 뒤 `./deploy-cloudrun.sh` 실행 (uncommitted 변경 있으면 중단,
+`main` 최신화 → `.env` 기반 환경변수 파일 생성 → `gcloud run deploy --source .`로 Cloud Build가
+이미지 빌드/배포 → 헬스체크 → 원래 브랜치로 복귀).
+
+기존 로컬 PC(Docker + Cloudflare Tunnel) 운영 방식은 Cloud Run으로 완전히 이전 완료 -
+`deploy.sh`, `docker-compose.yml`, `nginx.conf`는 삭제됨. `Dockerfile`은 Cloud Run
+빌드(`gcloud run deploy --source .`)에 계속 사용되므로 유지.

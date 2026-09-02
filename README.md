@@ -99,3 +99,18 @@ npm start
 | GET | `/statistics` | 참가자별 누적 정산 통계 |
 
 요청 예시는 `http/api.http` 참고.
+
+## 배포 (Google Cloud Run)
+
+`https://api.golfpay.store` — Cloud Run(도쿄, `asia-northeast1`)에 배포되어 있다.
+
+- 최초 1회: GCP 프로젝트 생성/결제 연결, Cloud Run·Artifact Registry·Cloud Build API 활성화, `gcloud beta run domain-mappings create`로 커스텀 도메인 연결 (완료됨).
+- 코드 수정 후 반영: `main`에 push 한 뒤 아래 실행.
+
+```bash
+./deploy-cloudrun.sh
+```
+
+uncommitted 변경 있으면 중단, `main` 최신화 → `.env` 값으로 Cloud Run 환경변수 구성 → `gcloud run deploy --source .`로 Cloud Build가 `Dockerfile` 기준 이미지 빌드/배포 → 헬스체크 → 원래 브랜치로 복귀. `PORT`는 Cloud Run이 자동 주입하므로 `.env`의 `PORT`는 무시된다.
+
+기존에는 로컬 PC(Docker + Cloudflare Tunnel + nginx)에서 상시 운영했으나 Cloud Run으로 이전 완료.
