@@ -150,6 +150,7 @@ GET {{baseUrl}}/history/00000000-0000-0000-0000-000000000000
 DELETE {{baseUrl}}/history/{{historyId}}
 
 ### 4-4. 정산내역 삭제 - 존재하지 않는 id (404 확인용)
+
 DELETE {{baseUrl}}/history/00000000-0000-0000-0000-000000000000
 
 ### 5. 정산통계
