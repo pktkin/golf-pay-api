@@ -31,6 +31,22 @@ create table if not exists settlement_results (
 create index if not exists settlement_results_settlement_id_idx on settlement_results(settlement_id);
 create index if not exists settlement_results_user_id_idx on settlement_results(user_id);
 
+-- 다음 게임 코스 고를 때 참고하는 코스별 메모 (예: "OB 없어서 재미없음").
+-- 코스 하나에 메모가 여러 개 쌓일 수 있다. 정산 저장 때 같이 남긴 메모는 settlement_id로 연결되고,
+-- 정산을 삭제하면 그 정산의 메모도 API(DELETE /history/:id)에서 같이 지운다. on delete set null은 대시보드에서
+-- 정산을 직접 지웠을 때 메모가 남는 것뿐이라 그대로 둔다(스키마 변경 없이 적용하려고).
+create table if not exists course_notes (
+  id uuid primary key default gen_random_uuid(),
+  course_name text not null,
+  note text not null,
+  settlement_id uuid references settlements(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists course_notes_course_name_idx on course_notes(course_name);
+create index if not exists course_notes_settlement_id_idx on course_notes(settlement_id);
+
 -- 지금은 백엔드가 서비스 role key로만 접근하므로 RLS는 켜지 않았다.
 -- 나중에 프론트엔드에서 Supabase 클라이언트로 직접 조회하게 하려면
 -- RLS를 켜고 정책을 추가해야 한다.

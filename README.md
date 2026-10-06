@@ -22,6 +22,7 @@
 - 홀덤/노래방/당구/기타 수동 조정값을 합산해 최종 정산 내역 저장 (`POST /history`)
 - 정산 내역 목록/상세 조회 및 삭제 (`GET /history`, `GET /history/:id`, `DELETE /history/:id`)
 - 참가자별 누적 정산 통계 (`GET /statistics`)
+- 다음 게임 참고용 코스별 메모 (정산 저장 시 `courseNotes`로 같이 남기거나 `/course-notes`에서 따로 관리)
 - 헬스체크 (`GET /health`)
 
 ## 프로젝트 구조
@@ -29,6 +30,7 @@
 ```
 src/
   calculate/     정산 미리보기 (저장 없이 계산만)
+  course-notes/  코스별 메모 (다음 게임 참고용)
   history/       정산 내역 저장/조회/삭제 (Supabase)
   rounds/        골프존 라운드 기록 크롤링
   settlement/    코인/금액 계산 로직
@@ -97,6 +99,10 @@ npm start
 | GET | `/history/:id` | 정산 내역 상세 조회 |
 | DELETE | `/history/:id` | 정산 내역 삭제 |
 | GET | `/statistics` | 참가자별 누적 정산 통계 |
+| GET | `/course-notes?courseName=` | 코스 메모 목록 (최신순, courseName 생략 시 전체) |
+| POST | `/course-notes` | 코스 메모 추가 |
+| PATCH | `/course-notes/:id` | 코스 메모 수정 |
+| DELETE | `/course-notes/:id` | 코스 메모 삭제 |
 
 요청 예시는 `http/api.http` 참고.
 

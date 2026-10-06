@@ -131,6 +131,10 @@ Content-Type: application/json
   "adjustments": [
     { "userId": "2004647", "holdem": 10, "karaoke": 0, "billiards": -5, "etc": 0, "etcMemo": "" },
     { "userId": "2002143", "holdem": -10, "karaoke": 0, "billiards": 5, "etc": 3, "etcMemo": "노래방 지각비" }
+  ],
+  "courseNotes": [
+    { "courseName": "마스터즈클럽 L PRO", "note": "OB 없어서 재미없음" },
+    { "courseName": "안동레이크 GC", "note": "" }
   ]
 }
 
@@ -140,6 +144,7 @@ Content-Type: application/json
 
 ### 4-1. 정산내역 상세조회 - 바로 위 "4. 정산결과 저장" 응답의 id를 씀 ({{historyId}})
 # 목록(1번)과 달리 rounds(홀별 baseScores/playScores 원본)까지 내려온다.
+# 그 정산 때 남긴 courseNotes(코스 메모)도 같이 내려온다 (위 4번에서 빈 note인 안동레이크는 저장 안 됨).
 GET {{baseUrl}}/history/{{historyId}}
 
 ### 4-2. 정산내역 상세조회 - 존재하지 않는 id (404 확인용)
@@ -155,3 +160,42 @@ DELETE {{baseUrl}}/history/00000000-0000-0000-0000-000000000000
 
 ### 5. 정산통계
 GET {{baseUrl}}/statistics
+
+### 6. 코스 메모 목록 - 전체 (최신순)
+GET {{baseUrl}}/course-notes
+
+### 6-1. 코스 메모 목록 - 특정 코스만
+GET {{baseUrl}}/course-notes?courseName=마스터즈클럽 L PRO
+
+### 6-2. 코스 메모 추가 - 정산 없이 따로 남기기
+POST {{baseUrl}}/course-notes
+Content-Type: application/json
+
+{
+  "courseName": "안동레이크 GC",
+  "note": "그린 빠름, 파3 짧아서 버디 잘 나옴"
+}
+
+> {%
+    client.global.set("courseNoteId", response.body.data.id);
+%}
+
+### 6-3. 코스 메모 수정 ({{courseNoteId}})
+PATCH {{baseUrl}}/course-notes/{{courseNoteId}}
+Content-Type: application/json
+
+{
+  "note": "그린 빠름, 파3 짧아서 버디 잘 나옴 - 버디더블 켜면 재밌음"
+}
+
+### 6-4. 코스 메모 삭제 ({{courseNoteId}})
+DELETE {{baseUrl}}/course-notes/{{courseNoteId}}
+
+### 6-5. 코스 메모 추가 - 빈 note (400 확인용)
+POST {{baseUrl}}/course-notes
+Content-Type: application/json
+
+{
+  "courseName": "안동레이크 GC",
+  "note": "   "
+}

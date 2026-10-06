@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
@@ -6,6 +6,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  MaxLength,
   MinLength,
   ValidateNested,
 } from 'class-validator';
@@ -90,11 +91,29 @@ export class PlayerAdjustmentDto {
   etcMemo?: string;
 }
 
-// POST /history 저장 전용. CalculateDto와 같은 골프 계산 필드 + adjustments를 받는다.
+// 정산 화면의 코스별 메모 입력창. 안 쓴 코스는 빈 문자열로 보내도 되고(서버에서 무시), 아예 빼도 된다.
+export class SettlementCourseNoteDto {
+  @IsString()
+  @MinLength(1)
+  courseName!: string;
+
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(500)
+  note!: string;
+}
+
+// POST /history 저장 전용. CalculateDto와 같은 골프 계산 필드 + adjustments + courseNotes를 받는다.
 export class SaveSettlementDto extends CalculateDto {
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => PlayerAdjustmentDto)
   adjustments?: PlayerAdjustmentDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => SettlementCourseNoteDto)
+  courseNotes?: SettlementCourseNoteDto[];
 }

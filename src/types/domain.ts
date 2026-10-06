@@ -46,6 +46,17 @@ export interface GolfCoinsResult {
 // 저장 요청(POST /history)은 골프 계산에 필요한 값 + 골프 외 수동 조정까지 받는다.
 export interface SaveSettlementRequest extends CalculateRequest {
   adjustments?: PlayerAdjustment[]; // 선택. rounds에 없는 userId가 있으면 에러
+  courseNotes?: { courseName: string; note: string }[]; // 선택. rounds에 없는 courseName이 있으면 에러, 빈 note는 무시
+}
+
+// 다음 게임 코스 고를 때 참고하는 코스별 메모 (예: "OB 없어서 재미없음"). course_notes 테이블.
+export interface CourseNote {
+  id: string;
+  courseName: string;
+  note: string;
+  settlementId?: string; // 정산 저장 때 같이 남긴 메모면 그 정산 id. 정산을 삭제하면 메모도 같이 삭제된다
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface SettlementResult {
@@ -78,6 +89,11 @@ export interface HistoryRecord {
 // GET /history/:id(상세)에서만 내려주는 형태 - 정산에 실제 사용한 라운드 원본(홀별 파/스코어) 포함.
 export interface HistoryRecordDetail extends HistoryRecord {
   rounds: GolfzoneRound[];
+}
+
+// GET /history/:id, POST /history 응답 - 그 정산 때 남긴 코스 메모까지 포함.
+export interface HistoryRecordDetailWithNotes extends HistoryRecordDetail {
+  courseNotes: CourseNote[];
 }
 
 export interface StatisticsSummary {
