@@ -12,11 +12,27 @@ export class StatisticsController {
     const records = await this.historyRepository.findAllDetailed();
 
     const byPlayer = new Map<string, StatisticsSummary['byPlayer'][number]>();
-    const courseCounts = new Map<string, number>();
+    const courses = new Map<string, StatisticsSummary['topCourses'][number]>();
+    const courseOf = (courseName: string) => {
+      let course = courses.get(courseName);
+      if (!course) {
+        course = { courseName, count: 0, lastPlayedAt: null };
+        courses.set(courseName, course);
+      }
+      return course;
+    };
 
     for (const record of records) {
       for (const courseName of record.courseNames) {
-        courseCounts.set(courseName, (courseCounts.get(courseName) ?? 0) + 1);
+        courseOf(courseName).count += 1;
+      }
+
+      // 최근 라운딩 날짜는 라운드 원본(rounds)에만 있다.
+      for (const round of record.rounds ?? []) {
+        const course = courseOf(round.courseName);
+        if (!course.lastPlayedAt || round.playedAt > course.lastPlayedAt) {
+          course.lastPlayedAt = round.playedAt;
+        }
       }
 
       // 라운드 홀별 스코어에서 참가자 본인이 직접 기록한 버디 이하/더블파 이상 홀 수를 센다.
@@ -64,9 +80,10 @@ export class StatisticsController {
     }
 
     const byPlayerList = Array.from(byPlayer.values()).sort((a, b) => b.netAmount - a.netAmount);
-    const topCourses = Array.from(courseCounts.entries())
-      .map(([courseName, count]) => ({ courseName, count }))
-      .sort((a, b) => b.count - a.count);
+    const topCourses = Array.from(courses.values()).sort(
+      (a, b) =>
+        (b.lastPlayedAt ?? '').localeCompare(a.lastPlayedAt ?? '') || a.courseName.localeCompare(b.courseName, 'ko')
+    );
     const timeline = records.map((record) => ({
       id: record.id,
       createdAt: record.createdAt,

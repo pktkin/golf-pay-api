@@ -113,7 +113,12 @@ export interface StatisticsSummary {
   }[];
   topWinner: { userId: string; userName: string; netAmount: number } | null;
   topLoser: { userId: string; userName: string; netAmount: number } | null;
-  topCourses: { courseName: string; count: number }[];
+  // 최근 라운딩 날짜(내림차순) → 코스명 순으로 정렬해서 내려준다.
+  topCourses: {
+    courseName: string;
+    count: number;
+    lastPlayedAt: string | null; // YYYY-MM-DD. 홀별 스코어(rounds) 없이 저장된 옛 정산뿐이면 null
+  }[];
   timeline: {
     id: string;
     createdAt: string;
